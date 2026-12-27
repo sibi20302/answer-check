@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer Check</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 0 auto; padding: 32px 16px; }
+  h1 { margin: 0; }
+  label { display: block; font-weight: 600; margin-top: 20px; }
+  .hint { margin: 0 0 6px; font-size: 14px; opacity: .75; }
+  textarea { width: 100%; box-sizing: border-box; font: 14px/1.5 ui-monospace, monospace; padding: 10px; }
+  button, input { font: inherit; padding: 6px 12px; max-width: 100%; box-sizing: border-box; }
+  #error { color: #d33; }
+  article { border-top: 1px solid #8886; padding: 14px 0; }
+  article h2 { font-size: 16px; margin: 0; }
+  article p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .tag { font-size: 14px; font-weight: 600; }
+  .missing, .vague { color: light-dark(#b3261e, #ff8a80); }
+  .buried { color: light-dark(#8a5300, #ffc46b); }
+  .answered { color: light-dark(#1b6e34, #7ddc98); }
+  blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid #8886; font-size: 14px; overflow-wrap: anywhere; }
+</style>
+<h1>Answer Check</h1>
+<p>See which questions your page answers, buries or misses.</p>
+
+<label for="questions">Questions</label>
+<p class="hint">One per line, or choose the list you downloaded from <a href="https://github.com/sibi20302/search-console-gaps">Search Console Gaps</a>.</p>
+<textarea id="questions" rows="5"></textarea>
+<input id="questionFile" type="file" accept=".csv,.txt" aria-label="Questions file">
+
+<label for="page">Your page</label>
+<p class="hint">Paste its HTML or its text, or choose a saved .html file.</p>
+<textarea id="page" rows="8"></textarea>
+<input id="pageFile" type="file" accept=".html,.htm,.txt,.md" aria-label="Page file">
+
+<p><button id="run">Check page</button> <button id="sample">Try a sample</button></p>
+<p>Everything stays in this browser. Nothing is uploaded.</p>
+<p id="error" role="alert"></p>
+<section id="result" hidden>
+  <p><strong id="summary" role="status"></strong></p>
+  <div id="rows"></div>
+</section>
+<script src="check.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SAMPLE_QUESTIONS = `how much does a dental implant cost without insurance
+how long does it take to recover from a dental implant
+does getting a dental implant hurt
+can i smoke after a dental implant`;
+  const SAMPLE_PAGE = `<h1>Dental implants</h1>
+<h2>Cost without insurance</h2>
+<p>The cost of an implant without insurance depends on many factors. Call us for a personal quote.</p>
+<h2>Recovery</h2>
+<p>Every patient is different, and our friendly team has looked after thousands of people over the years. We will talk you through each step, answer your questions, and make sure that you leave with everything you need to feel comfortable at home.</p>
+<p>Most people recover from an implant in 7 to 10 days.</p>
+<h2>Does it hurt?</h2>
+<p>Getting an implant should not hurt, because the area is numbed first. Expect some soreness for a few days.</p>`;
+
+  function show() {
+    $("error").textContent = "";
+    $("result").hidden = true;
+    const questions = AnswerCheck.readQuestions($("questions").value);
+    const source = $("page").value;
+    const blocks = /<\/?[a-z][^>]*>/i.test(source)
+      ? AnswerCheck.htmlBlocks(new DOMParser().parseFromString(source, "text/html").body)
+      : AnswerCheck.textBlocks(source);
+    const size = blocks.reduce((n, b) => n + AnswerCheck.words(b.text).length, 0);
+    if (!questions.length) return void ($("error").textContent = "Add at least one question.");
+    if (size < 20) return void ($("error").textContent =
+      "Almost no text found in that page. If the site loads its text with JavaScript, copy the visible text and paste that instead.");
+    const checks = AnswerCheck.checkPage(questions, blocks);
+    const done = checks.filter((c) => c.result === "answered").length;
+    $("summary").textContent = `${done} of ${checks.length} answered clearly`;
+    $("rows").replaceChildren(...checks.map((c) => {
+      const box = document.createElement("article");
+      const add = (tag, text, cls = "") => {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        el.className = cls;
+        box.append(el);
+      };
+      add("h2", c.question);
+      add("p", AnswerCheck.RESULTS[c.result], `tag ${c.result}`);
+      if (c.next) add("p", c.next);
+      if (c.passage) add("blockquote", c.passage.length > 280 ? c.passage.slice(0, 280) + "…" : c.passage);
+      return box;
+    }));
+    $("result").hidden = false;
+  }
+
+  for (const [input, target] of [["questionFile", "questions"], ["pageFile", "page"]])
+    $(input).onchange = async (e) => {
+      const file = e.target.files[0];
+      if (file) $(target).value = await file.text();
+    };
+  $("run").onclick = show;
+  $("sample").onclick = () => {
+    $("questions").value = SAMPLE_QUESTIONS;
+    $("page").value = SAMPLE_PAGE;
+    show();
+  };
+</script>
+</html>
