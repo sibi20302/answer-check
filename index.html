@@ -17,7 +17,7 @@
   article p { margin: 4px 0 0; overflow-wrap: anywhere; }
   .tag { font-size: 14px; font-weight: 600; }
   .missing, .vague { color: light-dark(#b3261e, #ff8a80); }
-  .buried { color: light-dark(#8a5300, #ffc46b); }
+  .buried, .check { color: light-dark(#8a5300, #ffc46b); }
   .answered { color: light-dark(#1b6e34, #7ddc98); }
   blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid #8886; font-size: 14px; overflow-wrap: anywhere; }
 </style>
@@ -41,6 +41,7 @@
   <p><strong id="summary" role="status"></strong></p>
   <div id="rows"></div>
 </section>
+<script src="related.js"></script>
 <script src="check.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);

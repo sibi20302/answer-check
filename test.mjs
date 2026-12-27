@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import "./related.js";
 import "./check.js";
 const { readQuestions, textBlocks, htmlBlocks, checkPage } = globalThis.AnswerCheck;
 
@@ -35,7 +36,7 @@ test("names what a page leaves out", () => {
 
 test("does not join words from separate sections into an answer", () => {
   const r = one("does whitening damage enamel", [h("Whitening"), p("Whitening takes an hour."), h("Fillings"), p("Decay can damage enamel.")]);
-  assert.equal(r.result, "missing");
+  assert.notEqual(r.result, "answered");
 });
 
 test("matches simple word endings", () => {
@@ -67,4 +68,21 @@ test("skips links-only lines such as a table of contents", () => {
     el("h2", el("a", text("Uninstalling"))),
     el("p", text("Run "), el("a", text("this script")), text(".")));
   assert.deepEqual(htmlBlocks(page), [{ text: "Uninstalling", heading: 2 }, { text: "Run this script.", heading: 0 }]);
+});
+
+test("matches words that mean the same", () => {
+  const r = one("how do i remove the app", [h("Uninstall the app"), p("Open the menu and press Uninstall.")]);
+  assert.notEqual(r.result, "missing");
+  assert.match(r.passage, /Uninstall/);
+});
+
+test("asks a person to check when a key word has no match, and names the word", () => {
+  const r = one("which insurers cover a crown replacement", [h("Crown replacement"), p("We replace a crown in one visit, and most plans cover it.")]);
+  assert.equal(r.result, "check");
+  assert.match(r.next, /insurers/);
+  assert.match(r.passage, /most plans/);
+});
+
+test("still says not covered when nothing on the page is close", () => {
+  assert.equal(one("what are your opening hours on sunday", [h("Crowns"), p("A crown covers a worn tooth.")]).result, "missing");
 });
